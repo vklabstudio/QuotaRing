@@ -63,16 +63,26 @@ final class UsageStore: ObservableObject {
     }
 }
 
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    // Closing the main window keeps QuotaRing running in the menu bar. Quit is in the panel.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+}
+
 @main
 struct QuotaRingApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var store = UsageStore()
 
     init() {
         if CommandLine.arguments.contains("--selftest") { SelfTest.run() }
-        NSApplication.shared.setActivationPolicy(.accessory)   // menu bar only, no Dock icon
     }
 
     var body: some Scene {
+        WindowGroup("QuotaRing", id: "main") {
+            MainView(store: store)
+        }
+        .defaultSize(width: 620, height: 600)
+
         MenuBarExtra {
             PanelView(store: store)
         } label: {

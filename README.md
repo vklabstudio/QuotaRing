@@ -1,7 +1,11 @@
 # QuotaRing
 
 A small macOS menu bar app that shows how much of your AI coding limits you have used.
-Three rings per tool: **5h**, **24h** and **Weekly**. Click the menu bar item to open the panel.
+Three rings per tool: **5h**, **24h** and **Weekly**.
+
+- **Dock icon**: opens the main window with full details and settings.
+- **Menu bar %**: click for a quick panel. Closing the window keeps it running here.
+- **Open at login**: toggle in the settings.
 
 | Tool | Where the numbers come from |
 |---|---|

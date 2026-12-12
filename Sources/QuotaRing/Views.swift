@@ -122,6 +122,15 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                 }
             }
+            Toggle(isOn: Binding(
+                get: { LoginItem.isEnabled },
+                set: { LoginItem.set($0); store.objectWillChange.send() })
+            ) {
+                Text("Open QuotaRing at login").font(.system(size: 11))
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+
             HStack {
                 Button("Send test alert") { store.sendTestAlert() }
                     .buttonStyle(.plain)
@@ -140,6 +149,12 @@ struct SettingsView: View {
 struct PanelView: View {
     @ObservedObject var store: UsageStore
     @State private var showSettings = false
+    @Environment(\.openWindow) private var openWindow
+
+    private func openMain() {
+        openWindow(id: "main")
+        NSApplication.shared.activate(ignoringOtherApps: true)
+    }
 
     private var updatedText: String {
         guard let d = store.updated else { return "Loading…" }
@@ -152,6 +167,11 @@ struct PanelView: View {
                 Text("QuotaRing")
                     .font(.system(size: 13, weight: .bold, design: .rounded))
                 Spacer()
+                Button { openMain() } label: {
+                    Image(systemName: "macwindow")
+                }
+                .buttonStyle(.plain)
+                .help("Open QuotaRing window")
                 Button { store.refresh() } label: {
                     Image(systemName: "arrow.clockwise")
                 }
