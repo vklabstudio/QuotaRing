@@ -260,7 +260,7 @@ enum SelfTest {
               "alert fires at 70")
         check(AlertRules.update(key: "claude|5h", percent: 73, thresholds: [70, 90], fired: &fired).isEmpty,
               "alert does not repeat")
-        check(AlertRules.update(key: "claude|5h", percent: 66, thresholds: [70, 90], fired: &fired).isEmpty,
+        check(AlertRules.update(key: "claude|5h", percent: 64, thresholds: [70, 90], fired: &fired).isEmpty,
               "alert re-arms below 65")
         check(AlertRules.update(key: "claude|5h", percent: 71, thresholds: [70, 90], fired: &fired) == [70],
               "alert fires again after re-arm")
