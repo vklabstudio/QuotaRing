@@ -41,12 +41,12 @@ Change these numbers to match your plan. The rings update within a minute.
 - SwiftUI and AppKit only. No Electron, no web view, no background daemon.
 - Reads small local files once a minute.
 - Animated rings spring to new values. A ring turns red at 90% or more.
+- Usage alerts: a macOS notification when a limit crosses your chosen levels (default 70% and 90%), set from the gear icon. Each level fires once and re-arms after usage drops 5 points.
 
 ## Roadmap
 
 - Antigravity usage reader
 - Launch at login
-- Notifications at 80% and 95%
 
 ## License
 
