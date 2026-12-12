@@ -87,8 +87,59 @@ struct ProviderCard: View {
     }
 }
 
+struct SettingsView: View {
+    @ObservedObject var store: UsageStore
+    static let choices = [50, 60, 70, 80, 90, 95]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle(isOn: Binding(
+                get: { store.caps.alertsEnabled },
+                set: { v in store.update { $0.alertsEnabled = v } })
+            ) {
+                Text("Usage alerts").font(.system(size: 12, weight: .semibold))
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+
+            Text("Notify me when a limit reaches").font(.system(size: 10)).foregroundStyle(.secondary)
+            HStack(spacing: 5) {
+                ForEach(Self.choices, id: \.self) { t in
+                    let on = store.caps.thresholds.contains(t)
+                    Button {
+                        store.update { c in
+                            if c.thresholds.contains(t) { c.thresholds.removeAll { $0 == t } }
+                            else { c.thresholds.append(t); c.thresholds.sort() }
+                        }
+                    } label: {
+                        Text("\(t)%")
+                            .font(.system(size: 10, weight: .semibold))
+                            .monospacedDigit()
+                            .padding(.horizontal, 7).padding(.vertical, 4)
+                            .background(Capsule().fill(on ? Color.accentColor.opacity(0.9) : Color.white.opacity(0.08)))
+                            .foregroundStyle(on ? .white : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            HStack {
+                Button("Send test alert") { store.sendTestAlert() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.accentColor)
+                Spacer()
+                Text("Config: Application Support/QuotaRing")
+                    .font(.system(size: 9)).foregroundStyle(.secondary)
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.05)))
+    }
+}
+
 struct PanelView: View {
     @ObservedObject var store: UsageStore
+    @State private var showSettings = false
 
     private var updatedText: String {
         guard let d = store.updated else { return "Loading…" }
@@ -106,6 +157,14 @@ struct PanelView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Refresh now")
+                Button { withAnimation(.snappy) { showSettings.toggle() } } label: {
+                    Image(systemName: showSettings ? "gearshape.fill" : "gearshape")
+                }
+                .buttonStyle(.plain)
+                .help("Alert settings")
+            }
+            if showSettings {
+                SettingsView(store: store).transition(.move(edge: .top).combined(with: .opacity))
             }
             ForEach(store.providers) { p in
                 ProviderCard(provider: p)

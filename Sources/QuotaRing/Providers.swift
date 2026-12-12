@@ -18,30 +18,50 @@ struct ProviderUsage: Identifiable {
 
 /// Token budgets used to turn Claude's local token counts into a percentage.
 /// Anthropic does not publish exact limits, so these are estimates you can edit in config.json.
-struct Caps: Codable {
+struct Caps: Codable, Equatable {
     var claude5h = 5_000_000
     var claude24h = 20_000_000
     var claude7d = 50_000_000
+    var alertsEnabled = true
+    var thresholds = [70, 90]          // percent levels that trigger a notification
+
+    init() {}
+
+    // Missing keys fall back to defaults, so an older config.json keeps the user's values.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        claude5h = try c.decodeIfPresent(Int.self, forKey: .claude5h) ?? claude5h
+        claude24h = try c.decodeIfPresent(Int.self, forKey: .claude24h) ?? claude24h
+        claude7d = try c.decodeIfPresent(Int.self, forKey: .claude7d) ?? claude7d
+        alertsEnabled = try c.decodeIfPresent(Bool.self, forKey: .alertsEnabled) ?? alertsEnabled
+        thresholds = try c.decodeIfPresent([Int].self, forKey: .thresholds) ?? thresholds
+    }
+
+    enum Key: String, CodingKey { case claude5h, claude24h, claude7d, alertsEnabled, thresholds }
 }
 
 enum Config {
     static let dir = FileManager.default
         .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("QuotaRing")
+    static let file = dir.appendingPathComponent("config.json")
 
     static func load() -> Caps {
-        let url = dir.appendingPathComponent("config.json")
-        if let data = try? Data(contentsOf: url),
+        if let data = try? Data(contentsOf: file),
            let caps = try? JSONDecoder().decode(Caps.self, from: data) {
             return caps
         }
-        // First run: write the defaults so they can be edited.
+        // First run (or unreadable file): write the defaults so they can be edited.
         let caps = Caps()
+        save(caps)
+        return caps
+    }
+
+    static func save(_ caps: Caps) {
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try? enc.encode(caps).write(to: url)
-        return caps
+        try? enc.encode(caps).write(to: file)
     }
 }
 
@@ -233,6 +253,21 @@ enum SelfTest {
         check(rl != nil, "codex finds rate_limits")
         let w = CodexProvider.windows(from: rl ?? [:], now: now)
         check(w.count == 1 && w[0].percent == 12.5 && w[0].label == "5h", "codex window parsed")
+
+        // Alert rules: fire once per crossing, re-arm after dropping 5 points below.
+        var fired = Set<String>()
+        check(AlertRules.update(key: "claude|5h", percent: 72, thresholds: [70, 90], fired: &fired) == [70],
+              "alert fires at 70")
+        check(AlertRules.update(key: "claude|5h", percent: 73, thresholds: [70, 90], fired: &fired).isEmpty,
+              "alert does not repeat")
+        check(AlertRules.update(key: "claude|5h", percent: 66, thresholds: [70, 90], fired: &fired).isEmpty,
+              "alert re-arms below 65")
+        check(AlertRules.update(key: "claude|5h", percent: 71, thresholds: [70, 90], fired: &fired) == [70],
+              "alert fires again after re-arm")
+        var legacy = Caps()
+        check(legacy.alertsEnabled && legacy.thresholds == [70, 90], "caps defaults")
+        legacy = (try? JSONDecoder().decode(Caps.self, from: Data(#"{"claude5h":123}"#.utf8))) ?? Caps()
+        check(legacy.claude5h == 123 && legacy.thresholds == [70, 90], "old config keeps values")
         print("selftest ok")
         exit(0)
     }
